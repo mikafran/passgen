@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Passgen · Password generator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 100%/1.5 system-ui, sans-serif;
+      background: #10191a;
+      color: #eaf5ee;
+      accent-color: #b9f5a1;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 4rem); }
+    main { max-width: 39rem; margin: auto; }
+    h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.5rem); line-height: 1.1; letter-spacing: -.05em; }
+    p { margin: .5rem 0; color: #b9cac5; }
+    .panel { margin-top: 1.5rem; border: 1px solid #405456; border-radius: 1.2rem; background: #182526; padding: clamp(1rem, 4vw, 1.75rem); }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+    textarea, button { font: inherit; }
+    textarea {
+      display: block; width: 100%; margin: .5rem 0 .75rem; padding: .8rem;
+      border: 1px solid #405456; border-radius: .65rem; background: #10191a;
+      color: #eaf5ee; font-family: ui-monospace, Consolas, monospace;
+      overflow-wrap: anywhere; min-height: 5rem; resize: vertical;
+    }
+    button { padding: .55rem 1rem; border: 1px solid #a1b5b0; border-radius: .55rem; background: transparent; color: inherit; cursor: pointer; }
+    button.primary { background: #b9f5a1; border-color: #b9f5a1; color: #132413; font-weight: 700; }
+    button:disabled { opacity: .5; cursor: default; }
+    :focus-visible { outline: 2px solid #b9f5a1; outline-offset: 3px; }
+    #status { min-height: 1.5em; }
+    meter, input[type="range"] { width: 100%; display: block; margin: .4rem 0; }
+    meter { height: 1rem; }
+    meter::-webkit-meter-optimum-value { background: #b9f5a1; }
+    meter::-moz-meter-bar { background: #b9f5a1; }
+    .settings { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #405456; }
+    fieldset { border: 0; padding: 0; margin: 1rem 0 0; min-width: 0; }
+    legend { padding: 0; font-weight: 650; }
+    .classes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .4rem; margin-top: .5rem; }
+    .classes label { display: flex; gap: .55rem; align-items: center; padding: .4rem .55rem; min-height: 2.5rem; border: 1px solid #405456; border-radius: .45rem; }
+    footer { margin-top: 1rem; font-size: .92rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Password generator</h1>
+      <p>Generate passwords privately in your browser, even offline.</p>
+    </header>
+    <section class="panel" aria-label="Generator">
+      <label for="password"><strong>Generated password</strong></label>
+      <textarea id="password" rows="2" readonly spellcheck="false" autocomplete="off"></textarea>
+      <div class="row">
+        <button id="generate" class="primary" type="button" disabled>Regenerate</button>
+        <button id="copy" type="button" disabled>Copy</button>
+      </div>
+      <p id="status" role="status"></p>
+      <div class="row">
+        <label for="quality"><strong>Estimated strength</strong></label>
+        <span id="strength" aria-live="polite">Unavailable</span>
+      </div>
+      <meter id="quality" min="0" max="330" value="0" aria-describedby="strength"></meter>
+      <p id="profile"></p>
+      <div class="settings">
+        <div class="row">
+          <label for="length"><strong>Password length</strong></label>
+          <span id="length-value" aria-hidden="true">20</span>
+        </div>
+        <input id="length" type="range" min="15" max="50" value="20">
+        <fieldset id="classes">
+          <legend>Character types</legend>
+          <div class="classes">
+            <label><input type="checkbox" value="upper" checked> Uppercase (A–Z)</label>
+            <label><input type="checkbox" value="lower" checked> Lowercase (a–z)</label>
+            <label><input type="checkbox" value="digits" checked> Numbers (0–9)</label>
+            <label><input type="checkbox" value="symbols" checked> Special characters</label>
+          </div>
+        </fieldset>
+      </div>
+      <noscript><p>Enable JavaScript to generate passwords locally.</p></noscript>
+    </section>
+    <footer><p>Use a unique password for each account and store it in a password manager. Enable multi-factor authentication when available.</p></footer>
+  </main>
+  <script>
+    'use strict';
+
+    const alphabets = {
+      upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      lower: 'abcdefghijklmnopqrstuvwxyz',
+      digits: '0123456789',
+      symbols: '!@#$%^&*()-_=+[]{};:,.<>?/'
+    };
+
+    function generatePassword(length, groups) {
+      const alphabet = groups.join('');
+      const limit = 256 - (256 % alphabet.length);
+      const bytes = new Uint8Array(64);
+      let offset = bytes.length;
+
+      // Uniform candidates stay uniform after rejecting those missing a group.
+      while (true) {
+        let candidate = '';
+        while (candidate.length < length) {
+          if (offset === bytes.length) {
+            globalThis.crypto.getRandomValues(bytes);
+            offset = 0;
+          }
+          const byte = bytes[offset++];
+          if (byte < limit) candidate += alphabet[byte % alphabet.length];
+        }
+        if (groups.every(group => [...candidate].some(char => group.includes(char)))) {
+          return candidate;
+        }
+      }
+    }
+
+    function entropy(length, groups) {
+      let valid = 0n;
+      // Inclusion-exclusion counts strings containing every selected group.
+      for (let mask = 0; mask < (1 << groups.length); mask++) {
+        let size = 0;
+        let included = 0;
+        groups.forEach((group, index) => {
+          if (mask & (1 << index)) {
+            size += group.length;
+            included++;
+          }
+        });
+        const count = BigInt(size) ** BigInt(length);
+        valid += (groups.length - included) % 2 === 0 ? count : -count;
+      }
+      return Math.log2(Number(valid));
+    }
+
+    const password = document.getElementById('password');
+    const lengthInput = document.getElementById('length');
+    const lengthValue = document.getElementById('length-value');
+    const classes = document.getElementById('classes');
+    const generate = document.getElementById('generate');
+    const copy = document.getElementById('copy');
+    const status = document.getElementById('status');
+    const strength = document.getElementById('strength');
+    const quality = document.getElementById('quality');
+    const profile = document.getElementById('profile');
+
+    function refresh(announce = false) {
+      const length = lengthInput.valueAsNumber;
+      const selected = [...classes.querySelectorAll('input:checked')].map(input => input.value);
+      const groups = selected.map(key => alphabets[key]);
+      lengthValue.textContent = length;
+      generate.disabled = groups.length === 0;
+      copy.disabled = true;
+      password.value = '';
+      strength.textContent = 'Unavailable';
+      quality.value = 0;
+      profile.textContent = '';
+      status.textContent = '';
+
+      if (!groups.length) {
+        status.textContent = 'Select at least one character type.';
+        return;
+      }
+
+      try {
+        password.value = generatePassword(length, groups);
+      } catch {
+        status.textContent = 'Secure randomness is unavailable. Try a modern browser.';
+        return;
+      }
+
+      const bits = entropy(length, groups);
+      const band = bits < 60 ? 'Low' : bits < 80 ? 'Moderate' : bits < 120 ? 'High' : 'Very high';
+      quality.value = bits;
+      strength.textContent = band + ' · ' + Math.floor(bits) + ' bits of entropy';
+      const letters = selected.includes('upper') || selected.includes('lower');
+      profile.textContent = letters && selected.includes('digits') && selected.includes('symbols')
+        ? 'Includes letters, numbers, and symbols as recommended by ENISA.'
+        : 'ENISA recommends including letters, numbers, and symbols.';
+      copy.disabled = false;
+      if (announce) status.textContent = 'New password generated.';
+    }
+
+    generate.addEventListener('click', () => refresh(true));
+    lengthInput.addEventListener('input', () => refresh());
+    classes.addEventListener('change', () => refresh());
+    copy.addEventListener('click', async () => {
+      const value = password.value;
+      try {
+        await navigator.clipboard.writeText(value);
+        if (password.value === value) status.textContent = 'Password copied.';
+      } catch {
+        if (password.value !== value) return;
+        password.focus();
+        password.select();
+        if (document.execCommand?.('copy')) {
+          copy.focus();
+          status.textContent = 'Password copied.';
+        } else {
+          status.textContent = 'Password selected. Press Ctrl+C or Command+C to copy.';
+        }
+      }
+    });
+
+    refresh();
+  </script>
+</body>
+</html>
