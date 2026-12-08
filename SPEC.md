@@ -25,7 +25,7 @@ The 15-character floor reflects the current NIST SP 800-63B-4 single-factor veri
 
 1. Open the file offline. Confirm that it immediately displays a 20-character password with all four classes and a strength estimate.
 2. Verify both length boundaries and each class alone. Verify that mixed settings include every selected class and that deselecting all classes clears the output.
-3. Regenerate and confirm that the result still matches the settings. Compare a 15-digit password with a 50-character password using all four classes.
+3. Regenerate and confirm that the result still matches the settings. Compare a 15-digit password with a 50-character password using all four classes. Confirm that the text below the meter explains what a higher bit count means.
 4. Copy and paste into a temporary local field. Where clipboard access is blocked, verify that the password is selected and the page offers keyboard copying.
 5. Use the controls by keyboard and at a narrow viewport. Confirm that labels and status messages remain understandable without color.
 6. Open `index.html` directly from disk and confirm that the browser tab displays the mint asterisk on a dark tile.
