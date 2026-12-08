@@ -13,6 +13,8 @@ Provide a portable, offline password generator for use in a modern browser.
 - **R5 — Copy.** Copy the current password on explicit request. Report success or offer manual copying with the password selected when browser clipboard access fails.
 - **R6 — Privacy and accessibility.** Keep generation and scoring local. Avoid persistence, telemetry, and secret logging. Support keyboard navigation, visible focus, labeled settings, readable text feedback, and narrow screens.
 
+- **R7 — Favicon.** Display a mint six-point asterisk on a rounded dark tile as the browser tab icon. Embed the icon in the HTML for offline use.
+
 ## Guidance
 
 The July 2014 ENISA end-user guidance recommends passwords longer than eight characters with alphanumeric and special characters, unique passwords for each account, password managers, and two-factor authentication. The default profile follows the character guidance. Custom settings let users accommodate site restrictions and visibly identify profiles that omit a recommended category. [ENISA password guidance](https://www.enisa.europa.eu/sites/default/files/all_files/ENISA%20guidelines%20for%20passwords.pdf)
@@ -26,3 +28,4 @@ The 15-character floor reflects the current NIST SP 800-63B-4 single-factor veri
 3. Regenerate and confirm that the result still matches the settings. Compare a 15-digit password with a 50-character password using all four classes.
 4. Copy and paste into a temporary local field. Where clipboard access is blocked, verify that the password is selected and the page offers keyboard copying.
 5. Use the controls by keyboard and at a narrow viewport. Confirm that labels and status messages remain understandable without color.
+6. Open `index.html` directly from disk and confirm that the browser tab displays the mint asterisk on a dark tile.
